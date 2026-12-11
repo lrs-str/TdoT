@@ -1,7 +1,8 @@
 // Speichert das Spiel auf dem Gerät, damit es auch ohne WLAN läuft.
 // Nach Änderungen am Spiel die Versionsnummer erhöhen.
-const CACHE = 'benteler-v1';
+const CACHE = 'benteler-v5';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'fonts/press-start-2p.woff2',
+  'grafiken/schulhof.png', 'grafiken/klassenzimmer.png', 'grafiken/figuren.png', 'grafiken/objekte.png',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

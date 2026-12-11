@@ -2,7 +2,7 @@
 
 Ein kleines Mathe-Abenteuer im Pixel-Stil für den Tag der offenen Tür, mit Aufgaben für die Klassen 4 und 5.
 
-Herr Obermeier sitzt im Lehrerzimmer fest, und alle 9 Schlüssel sind verschwunden. Frau Benteler läuft über den Schulhof, durch den Park und ins Schulhaus. Die Kinder dort geben ihr die Schlüssel nur für eine gelöste Matheaufgabe. Mit 3 Schlüsseln öffnet sich das nächste Tor.
+Herr Obermeier sitzt im Lehrerzimmer fest, und alle 9 Schlüssel sind verschwunden. Frau Benteler läuft über den Schulhof, durch den Schulgarten und ins Schulhaus. Die Kinder dort geben ihr die Schlüssel nur für eine gelöste Matheaufgabe. Mit 3 Schlüsseln öffnet sich das nächste Tor.
 
 ## Spielen
 
@@ -34,9 +34,14 @@ Herr Obermeier sitzt im Lehrerzimmer fest, und alle 9 Schlüssel sind verschwund
 | `manifest.webmanifest`, `icons/` | App-Symbol und Vollbild für „Zum Home-Bildschirm“ |
 | `sw.js` | speichert das Spiel für die Offline-Nutzung. Nach Änderungen am Spiel die Versionsnummer darin erhöhen. |
 | `fonts/` | Pixel-Schrift, lokal eingebunden (keine Verbindung zu Google) |
+| `grafiken/` | Schulgelände, Klassenzimmer, Figuren mit Laufanimation, Tor, Tür, Schlüssel, Schloss |
 
 ## Grafiken und Schrift
 
-- **Landschaft** (Gras, Wege, Wasser, Bäume, Blumen): aus dem Paket „Pixel 16 Woods v2“ von zedpxl, https://zedpxl.itch.io/pixel-16-woods-v2-asset-pack. Nur die benötigten Kacheln sind ins Spiel eingebettet. Die Originaldateien des Pakets dürfen nicht weitergegeben werden und liegen deshalb nicht in diesem Repository.
-- **Figuren, Schulhaus, Tore:** eigene Pixelgrafiken für dieses Spiel.
+- **Schulgelände, Klassenzimmer und Figuren:** eigene Pixelgrafiken, erstellt mit Microsoft Copilot/Designer. Das Gelände ist dem echten Schulhof nachempfunden.
+- **Ausrufezeichen und Häkchen:** im Spiel selbst gezeichnet.
 - **Schrift:** „Press Start 2P“ von CodeMan38, SIL Open Font License 1.1 (siehe `fonts/OFL.txt`).
+
+## Grafiken austauschen
+
+Die Laufwege stehen in `index.html` im Abschnitt `MAPS`: `#` = Hindernis, `.` = frei. Ein Kästchen ist 32 × 32 Pixel im Hintergrundbild groß. Wer ein Bild austauscht, sollte die Größe gleich lassen (Schulhof 1280 × 1088, Klassenzimmer 480 × 448). In `figuren.png` liegen die Figuren je 40 × 40 Pixel groß: Zeile 1 Frau Benteler, Zeile 2 Herr Obermeier (je 3 Laufbilder vorne, hinten, links, rechts), Zeile 3 die neun Kinder.

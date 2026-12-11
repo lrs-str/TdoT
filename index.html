@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Frau Benteler befreit Herrn Obermeier</title>
-<meta name="claude:search" content="Ein kleines Browser-Spiel im Pixel-Stil: Man steuert eine Lehrerin über Schulhof, Park und durch das Schulhaus, um einen eingesperrten Kollegen zu befreien, und löst bei Kindern Matheaufgaben für die Klassen 4 und 5. Jede richtige Antwort bringt einen Schlüssel, mit dem sich das nächste Tor öffnet. Retro-Rollenspiel-Optik wie bei klassischen 8-Bit-Abenteuern, mit Bestenliste und Steuerkreuz für Tablets.">
+<meta name="claude:search" content="Ein kleines Browser-Spiel im Pixel-Stil: Man steuert eine Lehrerin über Schulhof, Schulgarten und durch das Schulhaus, um einen eingesperrten Kollegen zu befreien, und löst bei Kindern Matheaufgaben für die Klassen 4 und 5. Jede richtige Antwort bringt einen Schlüssel, mit dem sich das nächste Tor öffnet. Retro-Rollenspiel-Optik wie bei klassischen 8-Bit-Abenteuern, mit Bestenliste und Steuerkreuz für Tablets.">
 <meta name="theme-color" content="#1a1c2c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -43,7 +43,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:max-content;max-width:92%;background:#1a1c2c;border:3px solid var(--acc);padding:8px 10px;font-size:clamp(8px,calc(5px*var(--s)),12px);text-align:center;transition:opacity .3s}
 </style>
 <div id="wrap">
-  <canvas id="c" width="320" height="240"></canvas>
+  <canvas id="c" width="640" height="480"></canvas>
   <div id="hud"><span>Schlüssel <b id="hKeys">0/9</b></span><span>Zeit <b id="hTime">00:00</b></span><span>Fehler <b id="hErr">0</b></span><span class="sp"></span><button id="snd" aria-label="Ton an/aus">♪ an</button></div>
   <div id="toast" class="hidden"></div>
 </div>
@@ -69,7 +69,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 </style>
 <div id="dlg" class="ov hidden" role="dialog" aria-modal="true">
   <div class="box">
-    <div class="who"><canvas id="dFace" width="16" height="16"></canvas><span id="dName"></span></div>
+    <div class="who"><canvas id="dFace" width="40" height="40"></canvas><span id="dName"></span></div>
     <p class="lead" id="dLead"></p>
     <p class="q" id="dQ"></p>
     <div class="answers" id="dAns"></div>
@@ -153,63 +153,84 @@ button{font:inherit;color:inherit;cursor:pointer}
 {
 'use strict';
 /* ================================================================
-   EIGENE GRAFIKEN: Hier später die Dateinamen eintragen (PNG mit
-   transparentem Hintergrund, am besten 16×16 Pixel). Leer = Platzhalter.
-   Mögliche Namen: player_down, player_up, player_left, player_right (= Frau Benteler),
-   obermeier,
-   kid1 … kid9, grass, path, wall, hedge, water, floor, desk, tree,
-   flowers, bench, gate, door
+   Frau Benteler befreit Herrn Obermeier
+   Grafiken im Ordner „grafiken“:
+     schulhof.png       – Schulgelände (32 px pro Kästchen, 40×34)
+     klassenzimmer.png  – Klassenzimmer mit 24 Tischen (32 px pro Kästchen, 15×14)
+     figuren.png        – Figuren à 40×40: Zeile 1 Benteler, Zeile 2 Obermeier
+                          (je 3 Bilder vorne, hinten, links, rechts), Zeile 3 neun Kinder
+     objekte.png        – Tür, Gartentor zu/offen, Schlüssel, Schloss
+   Laufbereiche: # = Hindernis, . = frei, 1/2 = Tore, D = Lehrerzimmer, X = Ausgang
    ================================================================ */
-const CUSTOM_ART = {};
-
-const TS=16, VW=320, VH=240;
-const MAP_SRC=[
+const TS=16,VW=320,VH=240,Q=2;
+const MAPS={
+ out:{name:'Schulhof',bg:'grafiken/schulhof.png',rows:[
 "########################################",
-"#========#=============================#",
-"#========#=============================#",
-"#========#===kk===kk===kk===kk=========#",
-"#========D=============================#",
-"#========#===kk===kk===kk===kk=========#",
-"#========#=============================#",
-"#========#=============================#",
-"#========#=====kk======kk======kk======#",
-"#========#=============================#",
-"#========#=============================#",
-"##############################2#########",
-"HTT.....f.....f...TTHTT.......,......TTH",
-"HT........,........THT........,.......TH",
-"H...bb....,....bb...H...f.....,....f...H",
-"H........,,,........H..,,,,,,,,,,,,,...H",
-"H..f.....,,,.....f..H..,..~~~~~~~..,...H",
-"H...,,,,,,,,,,,,,...H..,.~~~~~~~~~.,...H",
-"H...,...........,...HT.,.~~~~~~~~~.,.T.H",
-"H.T.,..T.....T..,.T.H..,.~~~~~~~~~.,...H",
-"H...,,,,,,,,,,,,,,,,1,,,..~~~~~~~..,...H",
-"H...,...........,...H..,...........,...H",
-"H.f.,..bb...bb..,.f.H..,,,,,,,,,,,,,...H",
-"H...,...........,...H.f......,......f..H",
-"H...,,,,,,,,,,,,,...H........,.........H",
-"H......,....,.......H..T...b.,.b...T...H",
-"H..P...,....,..T....H........,.........H",
-"H.T....,....,.......H.T..f.......f...T.H",
-"HTT...fff.....fff.TTHTT..............TTH",
-"HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"];
-const MW=MAP_SRC[0].length, MH=MAP_SRC.length;
-const SOLID=new Set(['#','H','T','~','b','k','1','2','D']);
-const ZONE_NAMES={1:'Schulhof',2:'Park',3:'Schulhaus'};
-const zoneOf=(x,y)=>y<=11?3:(x<=20?1:2);
-
+"########################################",
+"########################################",
+"########################################",
+"########################################",
+"########################################",
+"########################################",
+"########################################",
+"########################################",
+"########################################",
+"#########################....###########",
+"#########################....###########",
+"#########################....###########",
+"##########...................###########",
+"##########......#####........###########",
+".....#####......#####........###########",
+"................#####........###########",
+"................#####........###########",
+"########........#####........###########",
+"########........#########....###########",
+"########.#.........######.#..###########",
+"#######11#.#.......######.#..###########",
+"#######..#.##......#####################",
+"#######..#.##......##############22#####",
+"###......#.##......###########..#..#..##",
+"###......#.##......###########........##",
+"###......#.##........#########........##",
+"#############.####...#########........##",
+"##################...######....#########",
+"##################...######...##########",
+"##################...######...##########",
+"##################...######...##########",
+"........................................",
+"########################################"
+]},
+ in:{name:'Schulhaus',bg:'grafiken/klassenzimmer.png',rows:[
+"###############",
+"###############",
+"#############D#",
+"#.###......##.#",
+"#.###.........#",
+"#.............#",
+"#.##.##.##.##.#",
+"#.............#",
+"#.##.##.##.##.#",
+"#.............#",
+"#.##.##.##.##.#",
+"#.............#",
+"##...........##",
+"#######X#######"
+]}};
+const SOLID=new Set(['#','1','2','D','X']);
+const START={map:'out',x:19,y:32,dir:'up'};
+const ENTRY_IN={x:7,y:12,dir:'up'},ENTRY_OUT={x:33,y:24,dir:'down'};
+const ZONE_NAMES={1:'Schulhof',2:'Schulgarten',3:'Schulhaus'};
+const zoneOf=(m,x,y)=>m==='in'?3:(x>=3&&x<=8&&y>=22&&y<=26?2:1);
 const NPC_DEF=[
- {x:6,y:15,name:'Lena',hair:'#e8a33d',shirt:'#e04f5f',type:'plusminus',say:'Hallo Frau Benteler! Ich hab einen Schlüssel gefunden. Den gibt’s aber nur gegen eine Rechnung!'},
- {x:15,y:13,name:'Ben',hair:'#4a2c1a',shirt:'#38b764',type:'einmaleins',say:'Einmaleins-Profi gesucht! Lösen Sie meine Aufgabe, dann gehört der Schlüssel Ihnen.'},
- {x:10,y:26,name:'Aylin',hair:'#1b1b1b',shirt:'#9b59d0',type:'folge',say:'Ich mag Zahlenmuster! Wie geht meine Folge weiter?'},
- {x:27,y:13,name:'Jonas',hair:'#7a4a2a',shirt:'#3b8fd8',type:'geld',say:'Ich war gerade am Kiosk. Helfen Sie mir beim Rückgeld?'},
- {x:25,y:24,name:'Mia',hair:'#8b3a1e',shirt:'#f08a3c',type:'uhr',say:'Ich hab’s eilig! Wissen Sie, wie spät es dann ist?'},
- {x:36,y:19,name:'Paul',hair:'#2b2b2b',shirt:'#e8c13a',type:'text',say:'Frau Benteler! Ich hab eine Knobelaufgabe für Sie!'},
- {x:14,y:7,name:'Emma',hair:'#c9772f',shirt:'#e0569b',type:'division',say:'Teilen ist fair! Rechnen Sie mit?'},
- {x:25,y:2,name:'Noah',hair:'#5a3a22',shirt:'#2fa39a',type:'groessen',say:'Ich messe gerade alles aus. Können Sie umrechnen?'},
- {x:34,y:9,name:'Sofia',hair:'#111111',shirt:'#d94a3a',type:'geometrie',say:'Geometrie ist mein Ding! Schaffen Sie diese Aufgabe?'}];
-
+ {map:'out',x:15,y:24,spr:3,name:'Lena',type:'plusminus',say:'Hallo Frau Benteler! Ich hab einen Schlüssel gefunden. Den gibt’s aber nur gegen eine Rechnung!'},
+ {map:'out',x:13,y:14,spr:2,name:'Ben',type:'einmaleins',say:'Einmaleins-Profi gesucht! Lösen Sie meine Aufgabe, dann gehört der Schlüssel Ihnen.'},
+ {map:'out',x:27,y:15,spr:5,name:'Tim',type:'folge',say:'Ich mag Zahlenmuster! Wie geht meine Folge weiter?'},
+ {map:'out',x:7,y:22,spr:4,name:'Jonas',type:'geld',say:'Ich war gerade am Kiosk. Helfen Sie mir beim Rückgeld?'},
+ {map:'out',x:4,y:25,spr:6,name:'Mia',type:'uhr',say:'Ich hab’s eilig! Wissen Sie, wie spät es dann ist?'},
+ {map:'out',x:7,y:26,spr:7,name:'Paul',type:'text',say:'Frau Benteler! Ich hab eine Knobelaufgabe für Sie!'},
+ {map:'in',x:1,y:8,spr:8,name:'Emma',type:'division',say:'Teilen ist fair! Rechnen Sie mit?'},
+ {map:'in',x:7,y:4,spr:9,name:'Noah',type:'groessen',say:'Ich messe gerade alles aus. Können Sie umrechnen?'},
+ {map:'in',x:13,y:9,spr:10,name:'Sofia',type:'geometrie',say:'Geometrie ist mein Ding! Schaffen Sie diese Aufgabe?'}];
 /* ---------- Hilfen ---------- */
 const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[R(0,a.length-1)];
@@ -314,73 +335,21 @@ const GEN={
    return build('Geometrie-Frage:',f[0],f[1],f[2]);
  }};
 
-/* ---------- Grafik: Platzhalter-Pixelart ---------- */
-function mk(w=TS,h=TS){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')];}
-function spr(rows,pal,flip){const w=rows[0].length,[c,g]=mk(w,rows.length);
-  rows.forEach((r,y)=>[...r].forEach((ch,x)=>{const col=pal[ch];if(col){g.fillStyle=col;g.fillRect(flip?w-1-x:x,y,1,1);}}));return c;}
-const PAL={X:'#9a9aa6',k:'#1a1c2c',S:'#f4c09a',s:'#d9926a',H:'#6b4a35',g:'#1a1c2c',W:'#ffffff',B:'#3b5dc9',P:'#5d4037',h:'#333c57',r:'#e04f5f',G:'#38b764',d:'#257179',T:'#7a4a2a',Y:'#ffcd75'};
-const P_DOWN=["................","....kkkkkkkk....","...kHHHHHHHHk...","...kHHHHHHHHk...","...kHSSSSSSHk...","...kSggSSggSk...","...kSSSSSSSSk...","....kSSkkSSk....",".....kkSSkk.....","...kBBBWWBBBk...","..kBBBBBBBBBBk..","..kSBBBBBBBBSk..","...kBBBBBBBBk...","...kPPPPPPPPk...","...kPPPkkPPPk...","...khhk..khhk..."];
-const P_UP=["................","....kkkkkkkk....","...kHHHHHHHHk...","...kHHHHHHHHk...","...kHHHHHHHHk...","...kHHHHHHHHk...","...kHHHHHHHHk...","....kHHHHHHk....",".....kSSSSk.....","...kBBBBBBBBk...","..kBBBBBBBBBBk..","..kSBBBBBBBBSk..","...kBBBBBBBBk...","...kPPPPPPPPk...","...kPPPkkPPPk...","...khhk..khhk..."];
-const P_RIGHT=["................","....kkkkkkkk....","...kHHHHHHHHk...","...kHHHHHHHHk...","...kHHHHSSSSk...","...kHHHSSSggk...","...kHHHSSSSSk...","....kHHSSSSk....",".....kkSSkk.....","....kBBBBBBk....","....kBBBBBBk....","....kBBSSBBk....","....kBBBBBBk....","....kPPPPPPk....","....kPPkkPPk....","....khhk.khhk..."];
-const KID=["................","................","................",".....kkkkkk.....","....kHHHHHHk....","....kHSSSSHk....","....kSkSSkSk....","....kSSSSSSk....",".....kSssSk.....","....kBBBBBBk....","...kSBBBBBBSk...","....kBBBBBBk....","....kPPPPPPk....","....kPPkkPPk....","....khhk.khhk...","................"];
-const TREE=["................",".....kkkkkk.....","...kkGGGGGGkk...","..kGGGGGgGGGGk..",".kGGgGGGGGGgGGk.",".kGGGGGGgGGGGGk.","kGGgGGGGGGGGgGGk","kGGGGGgGGGGGGGGk","kgGGGGGGGGgGGGgk",".kgGGGGgGGGGGgk.","..kggGGGGGGggk..","...kkgggggkk....","......kTTk......","......kTTk......",".....kTTTTk.....","......kkkk......"];
-const BANG=[".kkkkk.","kWWWWWk","kWWrWWk","kWWrWWk","kWWrWWk","kWWWWWk","kWWrWWk",".kkkkk.","...k..."];
-const CHECK=["......G",".....GG","G...GG.","GG.GG..",".GGG...","..G...."];
-const BPAL=Object.assign({},PAL,{H:'#f2cf5b',X:'#c9a23a',B:'#38b764',P:'#29366f',r:'#c0304a'});
-const B_DOWN=["................","....kkkkkkkk....","...kHHHHHHHHk...","...kHHHHHHHHk...","...kHSSSSSSHk...","..kHSggSSggSHk..","..kHSSSSSSSSHk..","..kHHSSrrSSHHk..","..kHHkkSSkkHHk..","...kBBBWWBBBk...","..kBBBBBBBBBBk..","..kSBBBBBBBBSk..","...kBBBBBBBBk...","...kPPPPPPPPk...","....kPPPPPPk....","....khk..khk...."];
-const B_UP=["................","....kkkkkkkk....","...kHHHHHHHHk...","...kHHHHHHHHk...","...kHHHHHHHHk...","..kHHHHHHHHHHk..","..kHHHHHHHHHHk..","..kHHHHHHHHHHk..","..kHHHHHHHHHHk..","...kBBBBBBBBk...","..kBBBBBBBBBBk..","..kSBBBBBBBBSk..","...kBBBBBBBBk...","...kPPPPPPPPk...","....kPPPPPPk....","....khk..khk...."];
-const B_RIGHT=["................","....kkkkkkkk....","...kHHHHHHHHk...","...kHHHHHHHHk...","...kHHHHSSSSk...","..kHHHHSSSggk...","..kHHHHSSSSSk...","..kHHHHSSrSk....","..kHHHkkSSk.....","....kBBBBBBk....","....kBBBBBBk....","....kBBSSBBk....","....kBBBBBBk....","....kPPPPPPk....","....kPPPPPPk....","....khk..khk...."];
-const TPAL=Object.assign({},PAL,{g:'#257179'});
 
-const IMG={};
-const streak=(rows,k)=>rows.map((r,y)=>r.replace(/H/g,(m,i)=>(i+y*2)%k===0?'X':'H'));
-const OPAL=Object.assign({},PAL,{H:'#2b2b33'});
-IMG.player_down=spr(streak(B_DOWN,5),BPAL);IMG.player_up=spr(streak(B_UP,5),BPAL);
-IMG.player_right=spr(streak(B_RIGHT,5),BPAL);IMG.player_left=spr(streak(B_RIGHT,5),BPAL,true);
-IMG.obermeier=spr(streak(P_DOWN,3),OPAL);
-NPC_DEF.forEach((n,i)=>{IMG['kid'+(i+1)]=spr(KID,Object.assign({},PAL,{H:n.hair,B:n.shirt}));});
-IMG.tree=spr(TREE,TPAL);IMG.bang=spr(BANG,PAL);IMG.check=spr(CHECK,PAL);
-
-function tile(base,specks,n,seed,extra){const[c,g]=mk();g.fillStyle=base;g.fillRect(0,0,TS,TS);const r=mulberry(seed);
-  for(let i=0;i<n;i++){g.fillStyle=specks[(r()*specks.length)|0];g.fillRect((r()*16)|0,(r()*16)|0,1,1);}if(extra)extra(g,r);return c;}
-const box=(g,x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h);};
-IMG.grass=[1,2,3].map(s=>tile('#3e8948',['#4fa95a','#2f6e3a','#57b863'],22,s,(g,r)=>{const x=(r()*12)|0,y=(r()*12)|0;box(g,x,y+1,1,2,'#5fc36b');box(g,x+2,y,1,3,'#5fc36b');}));
-IMG.path=[4,5].map(s=>tile('#d9b77a',['#c49a5c','#e8cc96','#b98c52'],26,s));
-IMG.floor=tile('#c9935a',['#d6a36a','#b98450'],14,7,g=>{for(let y=3;y<16;y+=4)box(g,0,y,16,1,'#a5713f');box(g,5,0,1,3,'#a5713f');box(g,11,4,1,3,'#a5713f');box(g,3,8,1,3,'#a5713f');box(g,13,12,1,3,'#a5713f');});
-IMG.wall=tile('#9c5a44',['#a8664f'],8,8,g=>{for(let y=0;y<16;y+=4){box(g,0,y+3,16,1,'#5e2f28');const o=(y/4)%2?4:0;box(g,o,y,1,3,'#5e2f28');box(g,o+8,y,1,3,'#5e2f28');}box(g,0,0,16,1,'#c07a5e');});
-IMG.hedge=tile('#2c6e35',['#1f4f27','#3d8a46','#46a04f'],60,9,g=>{box(g,0,15,16,1,'#163b1d');});
-IMG.water=[0,1].map(f=>tile('#3b7dd8',['#356fc2'],10,11+f,g=>{for(let y=2;y<16;y+=5){const o=(f*3+y)%8;box(g,o,y,4,1,'#7fb2f0');box(g,(o+9)%16,y+2,3,1,'#6fa8f0');}}));
-IMG.desk=(()=>{const[c,g]=mk();g.drawImage(IMG.floor,0,0);box(g,1,2,14,11,'#1a1c2c');box(g,2,3,12,8,'#8b5a2b');box(g,2,3,12,1,'#a8733d');box(g,4,5,5,4,'#f4f4f4');box(g,5,6,3,1,'#94b0c2');box(g,10,5,1,4,'#e04f5f');box(g,2,11,2,2,'#5d3a1a');box(g,12,11,2,2,'#5d3a1a');return c;})();
-IMG.flowers=(()=>{const[c,g]=mk();g.drawImage(IMG.grass[0],0,0);[[2,3,'#e04f5f'],[9,2,'#ffcd75'],[5,9,'#f4f4f4'],[12,8,'#e04f5f'],[3,13,'#ffcd75'],[11,13,'#b46ae0']].forEach(([x,y,col])=>{box(g,x,y+1,3,1,col);box(g,x+1,y,1,3,col);box(g,x+1,y+1,1,1,'#ffef9a');});return c;})();
-function makeObjects(){
-IMG.bench=(()=>{const[c,g]=mk();g.drawImage(IMG.grass[0],0,0);box(g,1,4,14,9,'#1a1c2c');box(g,2,5,12,2,'#b5763a');box(g,2,8,12,2,'#b5763a');box(g,2,11,2,2,'#5d3a1a');box(g,12,11,2,2,'#5d3a1a');return c;})();
-IMG.gate=(()=>{const[c,g]=mk();g.drawImage(IMG.path[0],0,0);box(g,0,1,16,2,'#333c57');box(g,0,13,16,2,'#333c57');for(let x=1;x<16;x+=4)box(g,x,0,2,16,'#566c86');box(g,6,6,4,5,'#ffcd75');box(g,7,7,2,2,'#1a1c2c');return c;})();
-}
-makeObjects();
-IMG.door=(()=>{const[c,g]=mk();g.drawImage(IMG.wall,0,0);box(g,2,1,12,15,'#1a1c2c');box(g,3,2,10,14,'#7a4a2a');box(g,4,3,8,5,'#8f5a34');box(g,4,9,8,6,'#8f5a34');box(g,10,9,2,2,'#ffcd75');return c;})();
-IMG.doorOpen=(()=>{const[c,g]=mk();g.drawImage(IMG.wall,0,0);box(g,2,1,12,15,'#1a1c2c');box(g,3,2,3,14,'#7a4a2a');box(g,6,2,7,14,'#ffcd75');return c;})();
-
-// Tileset „Pixel 16 Woods“: Gras, Weg, Wasser, Hecke, Bäume, Blumen, Deko
-// Nur die benötigten Kacheln sind hier eingebettet (Lizenz des Pakets: keine Weitergabe der Originaldateien).
-const ATLAS={"3,3":[0,0],"6,3":[1,0],"6,4":[2,0],"15,3":[3,0],"14,4":[4,0],"15,2":[5,0],"7,3":[6,0],"7,4":[7,0],"11,3":[8,0],"13,6":[9,0],"14,7":[10,0],"15,7":[11,0],"16,7":[12,0],"15,8":[13,0],"14,8":[14,0],"5,5":[15,0],"6,5":[16,0],"16,3":[17,0],"17,6":[0,1],"19,6":[2,1]};
-const SHEET=new Image();
-SHEET.onload=()=>{
-  const cut=(tx,ty,w=1,h=1)=>{const[ax,ay]=ATLAS[tx+','+ty];const[c,g]=mk(w*TS,h*TS);g.drawImage(SHEET,ax*TS,ay*TS,w*TS,h*TS,0,0,w*TS,h*TS);return c;};
-  const comp=(...l)=>{const[c,g]=mk();l.forEach(i=>g.drawImage(i,0,0));return c;};
-  const gr=cut(3,3);
-  IMG.grass=Array(40).fill(gr);[[0,6,3],[1,6,4],[2,6,3],[3,6,4],[4,6,3],[5,15,3],[6,14,4],[7,15,2],[8,6,4]].forEach(([i,tx,ty])=>IMG.grass[i]=comp(gr,cut(tx,ty)));
-  const pa=cut(7,3);IMG.path=[pa,pa,pa,comp(pa,cut(7,4))];
-  IMG.hedge=(()=>{const[c,g]=mk();g.drawImage(cut(11,3),0,0);const r=mulberry(9);for(let i=0;i<26;i++){box(g,(r()*15)|0,(r()*14)|0,2,1,i%2?'#0e7a2a':'#3cbf4a');}box(g,0,15,16,1,'#0b5a20');return c;})();
-  const wa=cut(13,6);IMG.water=[comp(wa,cut(14,7)),comp(wa,cut(15,7)),comp(wa,cut(16,7)),wa];
-  IMG.lily=comp(wa,cut(15,8));IMG.reed=comp(wa,cut(14,8));
-  IMG.flowers=[comp(gr,cut(5,5)),comp(gr,cut(6,5)),comp(gr,cut(16,3))];
-  IMG.treeBig=[cut(17,6,2,2),cut(19,6,2,2)];
-  makeObjects();
-};
-SHEET.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASAAAAAwCAYAAACxIqevAAAM1ElEQVR4Xu2dDWxVZxnHn7tACXNtr6FQIBEKtB1iqGG0ChLiNlqcH3QZW2I2jeK2wJwO4oigkWxAmKALBKZZVjIXsmhnMikOMs0oKyyTlVBaHAhUKAWG1lZoLC1CKJhj/u+5z7nvPfecc8/tOW3vheeXnJzvj97e87vP87zvuTfy+AcVBgXgrS83RQLsfsdz5rdPBXr9S779m0Cvf8GOskDnjxp/DPQ/bPve1EDXL2Q3d2X35Qs6h15eYmCQV0XIFkRAgiAMGyOG7cxC6Mz58Q5JZ4SsQgR0m8MpmchpeLlvw9MJqXHLmtc9PyyKF89T27fVHQzlQ8W4db86XmTEgQEdr/PZlWr/8a9uHtD+btwxApq16CvG0T3vhfriZTL2WhDmRULu/OTDLksQm+YXDsr75N75H8cvYMPTRioJ9S+9QMU0zwgqIcin/60z6tyYTldCkM89z3xW7d9JK40wJTSoAkILy+UlxwL/M8M6DiTUO3EUna3ZnfKaVhbOVG/IzV3HU26babgVokVC7ujSYRmFISJ75MMoGWkS4ohHj3oenT6R9oTw5oqMOFBq3Lr/dCwCKk33kONf3VzaSSvV/phOtf9Pv7RW3TsbP1ob0aed9htUAYGg8gjaTKzT/YMT9N0ZBVRL1YaXhCCfjY+eNXfdOdPIRgm5kc0S0qMU4CaIoNFMGOIBkI8e9fz9w8+r5QmRkAYiHlM6Zvq1s7WDesvGWVGQk6TscKoVkw3f9Gcgodi2ZijkAqdaQIt0zmji8dyfhbNmaSERrTUw3rC9K0FK+qlDFZAui4FGPrqwwpQPIh/IJwjZHBVlA26C8SseJuxoxo/QnGo8vS2niObHX3m7eNT6GEizkG7Rlpu0aMtN2vP8SOo9NI7y5vyb6NhkFSFdLruu5nO2T3YVD6daOY+X2NMtX+LhVOvqa6eUjHQJ+XkPNd44Tu8+V0l9h9toQXQ69R1upTVLi9WuEJGdUAUE6bA0WCT6PE7uR0z2qIn3SSeaQrqF88XqPiVna3aX1lK1CiNjlBAl/1MSoh8i+uG91+ho7mxjVl8/pRsVfe2xJ626wp/+8EbWpXJDDYuDb/gwUqEwoplUQrNHOup9/uI7Rtu6hyNE84yKFf1JL2XTthzqn7mKqO7hBAkh+kEkREuJCrZPpv455mosyyNS8vGqCUE8TrhERklAPE64REZJHGjeGfn6r8hYU/hQwjrIBynZoAqIBWOPhHjej3zs6PLxc0NMW1Zt5HXcUJtqRWdlb0hIO4aj0Y/m5tA//zaB7l69lq79Yq0a04qttOqNVUTvLvNzCYr7PjfdWL7sSWv7zlMfGS0nWodEQig2u9WBsqEQHYY0Bgv7tTnJB6lWwcg9VGDVeMyUSuexH9Wp2U3rkq+UIx8V8UBmsbGHfEo4xXKo9ZRgmUdkBEo4xep8NqnWU4JlHpGRo4RoNpl/cxfR3L/m0tvj61UUZ4wdk1CDDTUCYvRIyE4qGen7DkQ+X3jiX3S4dgKxhGykDCMb2pojT40tN77z8X56syOq5AMgo2tkiuno3q3qhXUD8vn51tfp04V4+xCtW28eYyjJBtFkGn5SLS8cazxaodnP8TkVu0zj1KkgIx57FBCs97VbrcchMtIzAGt/W5HZWu4WGengwx/zkUvd9A/qpJ7qPoruzqW3Y9NVU0bR4drEVzB0AbkJxkksbrhFSm7LAf74J372CbWdG0ksIZjdKc1KRUPjkcj4sVHjzbrVtGrNduq81EMjf73RnN6wTUnK4xhVWHe89RJR6yXa/0FCOwbW1ac6vzA8pEq1nNDrPE7FZb3O4zeysyRUdp0Kjo1WERDGiJoqt4xWN/m+i9fdjmf/kFXRkUNk5PZhnLS/agVziIyc7i3cewBBAFGfmoaITPlMSGqBDl1ALBq9XqOLw0siXvjdr3jKTap9aZI93UoHK4m+2H5B7ffS6m9a+zc0HkEa5yW2+pYTrQtbnnvE6ZwinyzBryxQx2na9kvyW+fxAhFS5WdGq00gmNfe/6qafmbBn6lySXy532uLoYTitxXMAbW/n1Yws2W5WmUhV+aep/zGIuqpNsdNu7vpbF1y95fIbfI0fMm0ZfECc6zW42Z4P7BgWEY4lj4dGvI0/O3xNLzeRM5YdZ40OzbaRVS775A65CeqqJ2xWB/cuBchIKRfnIa11R10rL+GHgENE2f8FJjTgOWlSyyI0ITbHKRN6XYXcAPCqn3xnYTCdYbLB1j3h7oXa4guY2ldbGySdA/5MirqKzAa+P6Dzg/Qo/ZSf+6GyvWAmQOqlidf5xAE4c7D19dxRI+ZRSQMEA2jTwOWD2BhDQVcfRcEIbvwlYL1lOUS0VVH8dglhCKwySg6XWNWwQcTyOfB5T2E4pdEW4KQXaSMgGbPfUDlokivdCCauGwoaR5AXLy/IAiCnZQR0IVl3VQ1BdHPKEs49qhHh9dxDehKVx8VTy038gtzqblxf6j1oHj0IwhCNuIpIFV8JrP4bI9+gFs9CNFSPteB5pp7Go25NK3M7CkZVqoUqe8gWn53Nr7ugiAQOadgEA8G3OCTa8ZY6ReE4xX9MChGc49IwPNhFqZxfQ/sicsHx5ZitCBkF64RkJLFXKKKKVeplEaZUU1jkfnXxbpbO8FN8WaN6C4lLK4V1Z8j1aIWBhz97GrqoUcqompoaAzjyIIgDBWORWgnSXAUw5ENRMOFaXuBWkcvVOMYpZuuqppQkD8QkU7PC/20f9E1S4qYlihIELKLJAFxqxVSL+7XY2/x4iiHHzADWIbCM5bp0gkblhciHkgIIAoyqiaqaZGQIGQPCSkY5GP2+SEV6dhFovfxYfihM7750VrmBUQ1uXAMFVO50dZ+JO1WMYjGrCWZadcuOq/GVNFDu5rIWjZN+gUJQsaTIAAWEKdZXpGMvRitP4ahw8fQt0ekhBpOugJKp9kdKVm6xxcEYWhJSMHQZ0ev/9gl46cFzI5Ty9lAWsOQepk9nv2BFjJpFROEzCapBoSOh1zPAU4SchIRaj96YdqJVOtTgagG9R5GnwZe6wRByDxcm+H1fjzpRj56OmZPzdCUjyirud1/r2hEMtxslt9Iqu4DVLeAClNIkBO9YEoouj6HopRDbe3yJL4gZDIJAkLNpHh9uWriZriJXX/SHXC/IF1UEIL+lYxItTgysoRBlNYjGZxGcdoGueRTkdkPiDqogcyiNISDdQCFanO9IAiZjGMEBJHUa1GGLhlGNcFrHf+UqFTrlNkKZu4TbxFDs35Pmb+XQq/dQC6qlYuiKrqBHKPrO6xmd4gmWp+T0AyPKAkSKq4fWEubIAhDQ1IzOIq93KcGIF1C50GOevRIyN4BEeLiSIW307dBhJKqZYq//MyUThzu8QwaXola5+Fz6udmsIwjoVTnFQRh6HHsh8MSgnzQL4il4nST29G34XoPCttKZj4FhG3jkU8y9uKzegwjJiXVNyj2eAbgbfkxkrAehBUEITiOj2IgWtBrKLh5refAbLgt10H6hcEPEATOzREQxKKjP/sFeDtdWCwhXo95rJde0oKQWbi2gqmCNJUb0WPmBXMPabOWE4+KgC4X1HlYStynCP2LQDppkBW5UKKA7KkZY4989O1wLD+iFARhaEn5hWQsD7uIdMmwnACnbWAg4mGQrqEW5dX50E1GjB4toeneTwooCMLQ4fmVrIhYeIBMWCgsGo5w9N7T2AYpVJDiL0dKeo9pr06HehRkBymcfV9BEDKDtB8GLcrPM0aM0X9jLM6t7tM0ZsbstPr5eIFiOPdJQvSifwGZXmjWsS9XHRRjpJMCCoIw+KT8UnodyGf5gkr6Yr6ZuWGsT2Nd98lmrMJvoKvfSA+K6tW8Psf66g27bOwgNdQjHqRxHMUFvRZBEMIlnZuy6luz5uydPcX83p3mcx3kNA1eeX8fnb/SuzB2qYF/D50jIb11y94lgNdxb2jA/Zmk6V0QMhO/AlLyWVKJr5onOn72U9ZfM3Paf615TPP6kCRk/d508dTy0zg20jykgBiDq9vMLgKoF92zwnxG7PyVXqccUX5aWRAyDD8pmEqlDraftC794n+61DQLxw6io4BAPJZ8QFv7kVKWzqRC8+hTZ5RSWU0O/e/3B9QY8xiK8vNMOyWScDxBEIYfPwJSIKXase8KYdjVcjxBPhARpIPIqOrl9xZCVloKFiqoM7F8vjFhkhognfaTpnMw7wCiHwwiIUHIIHwLCPzu6CFV17HLBdLBcqRdtvVB6j9JKROnVpANRGOPwLDs+bq6UocUjMUjaZggZBB+akBIwSCShFatovy8vbqItHl92yACAro4rOhly+LFp1k+G//STQ2NR5z7BZhw5CPyEYQshgWkj3UpuU0HhcXDdSGM9WvQlztNC4KQofwfqNTZYF+eHXoAAAAASUVORK5CYII=';
-// eigene Grafiken laden (ersetzen Platzhalter)
-for(const [k,src] of Object.entries(CUSTOM_ART)){const im=new Image();im.onload=()=>{if(Array.isArray(IMG[k]))IMG[k]=IMG[k].map(()=>im);else IMG[k]=im;};im.src=src;}
-const img=(k,v=0)=>Array.isArray(IMG[k])?IMG[k][v%IMG[k].length]:IMG[k];
+/* ---------- Grafik ---------- */
+const IMG={};let loaded=0;const NEED=4;
+const OBJ={"door": [0, 0, 84, 111], "gateC": [86, 0, 64, 38], "gateL": [152, 0, 30, 38], "gateR": [184, 0, 31, 38], "key": [217, 0, 26, 25], "lock": [245, 0, 22, 28]};
+function loadImg(k,src){const im=new Image();im.onload=()=>{IMG[k]=im;loaded++;if(loaded===NEED)onAssets();};im.onerror=()=>{loaded++;};im.src=src;}
+loadImg('out',MAPS.out.bg);loadImg('in',MAPS.in.bg);loadImg('chars','grafiken/figuren.png');loadImg('obj','grafiken/objekte.png');
+// Figur i (0 Obermeier, 1 Benteler, 2–10 Kinder); frame = Spalte bei den Lehrkräften (0–11)
+function drawChar(g,i,x,y,size,frame=1){if(!IMG.chars)return;const row=i===1?0:i===0?1:2,col=i<2?frame:i-2;g.drawImage(IMG.chars,col*40,row*40,40,40,x,y,size,size);}
+function drawObj(g,k,x,y,w,h){if(!IMG.obj)return;const o=OBJ[k];g.drawImage(IMG.obj,o[0],o[1],o[2],o[3],x,y,w??o[2]/Q,h??o[3]/Q);}
+const DIRBASE={down:0,up:3,left:6,right:9};
+function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')];}
+function spr(rows,pal){const[c,g]=mk(rows[0].length,rows.length);rows.forEach((r,y)=>[...r].forEach((ch,x)=>{if(pal[ch]){g.fillStyle=pal[ch];g.fillRect(x,y,1,1);}}));return c;}
+const PAL={k:'#1a1c2c',W:'#ffffff',r:'#e04f5f',Y:'#ffcd75',y:'#c9a23a',g:'#566c86',G:'#38b764'};
+IMG.bang=spr([".kkkkk.","kWWWWWk","kWWrWWk","kWWrWWk","kWWrWWk","kWWWWWk","kWWrWWk",".kkkkk.","...k..."],PAL);
+IMG.check=spr(["......G",".....GG","G...GG.","GG.GG..",".GGG...","..G...."],PAL);
 
 /* ---------- Ton ---------- */
 let AC=null,muted=false;
@@ -391,57 +360,68 @@ const SFX={talk:()=>tone(660,.06),ok:()=>[523,659,784,1047].forEach((f,i)=>tone(
   gate:()=>[392,523,659,784,1047,1319].forEach((f,i)=>tone(f,.12,'triangle',.07,i*.07)),
   win:()=>[523,523,659,784,659,784,1047].forEach((f,i)=>tone(f,.18,'square',.05,i*.13)),locked:()=>tone(130,.12,'square',.04)};
 
+
 /* ---------- Spielzustand ---------- */
 const $=id=>document.getElementById(id);
-const cv=$('c'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
+const cv=$('c'),ctx=cv.getContext('2d');
 let G=null,state='title',lastInput=performance.now();
 const held=[];const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 
 function newGame(level){
-  const map=MAP_SRC.map(r=>[...r]);let sx=3,sy=26;
-  map.forEach((r,y)=>r.forEach((ch,x)=>{if(ch==='P'){sx=x;sy=y;r[x]='.';}}));
-  G={level,map,t:0,err:0,keys:{1:0,2:0,3:0},zone:1,doorOpen:false,winT:0,
-     p:{x:sx,y:sy,fx:sx,fy:sy,dir:'down',prog:1,moving:false,cool:0},
-     ober:{x:6,y:4,free:false},npcs:NPC_DEF.map((n,i)=>({...n,id:i+1,zone:zoneOf(n.x,n.y),solved:false})),parts:[]};
+  G={level,grids:{out:MAPS.out.rows.map(r=>[...r]),in:MAPS.in.rows.map(r=>[...r])},map:START.map,t:0,err:0,keys:{1:0,2:0,3:0},zone:1,
+     open:{1:false,2:false},doorOpen:false,winT:0,fade:0,
+     p:{x:START.x,y:START.y,fx:START.x,fy:START.y,dir:START.dir,prog:1,moving:false,cool:0},
+     ober:{x:13,y:2,free:false},
+     npcs:NPC_DEF.map((n,i)=>({...n,id:i+1,zone:zoneOf(n.map,n.x,n.y),solved:false})),parts:[]};
   held.length=0;state='play';
   ['title','end','hsScreen'].forEach(id=>$(id).classList.add('hidden'));
   updHud();toast('Finde die Kinder mit dem ! – sie haben die Schlüssel.');
 }
+const grid=()=>G.grids[G.map];
+const MW=()=>grid()[0].length,MH=()=>grid().length;
 const totalKeys=()=>G.keys[1]+G.keys[2]+G.keys[3];
 const fmtSec=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
 function updHud(){$('hKeys').textContent=totalKeys()+'/9';$('hTime').textContent=fmtSec(G.t);$('hErr').textContent=G.err;}
-
 let toastT=null;
 function toast(msg,ms=3200){const el=$('toast');el.textContent=msg;el.classList.remove('hidden');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('hidden'),ms);}
 
-function npcAt(x,y){return G.npcs.find(n=>n.x===x&&n.y===y);}
+function npcAt(x,y){return G.npcs.find(n=>n.map===G.map&&n.x===x&&n.y===y);}
 function tryMove(dir){
   const p=G.p;p.dir=dir;const[dx,dy]=DIRS[dir],nx=p.x+dx,ny=p.y+dy;
-  if(nx<0||ny<0||nx>=MW||ny>=MH)return;
+  if(nx<0||ny<0||nx>=MW()||ny>=MH())return;
   const n=npcAt(nx,ny);if(n){if(p.cool<=0)talkTo(n);return;}
-  const ch=G.map[ny][nx];
-  if(ch==='1'||ch==='2'){if(p.cool<=0){SFX.locked();toast(ch==='1'?'Das Tor zum Park ist zu. Sammle erst alle 3 Schlüssel auf dem Schulhof!':'Die Schultür ist zu. Sammle erst alle 3 Schlüssel im Park!');p.cool=1.2;}return;}
-  if(ch==='D'){if(p.cool<=0)tryDoor();return;}
+  if(G.map==='in'&&G.ober.free&&nx===G.ober.x&&ny===G.ober.y)return;
+  const ch=grid()[ny][nx];
+  if(ch==='1'){if(p.cool<=0){if(G.open[1]){}else{SFX.locked();toast('Das Gartentor ist abgeschlossen. Sammle erst alle 3 Schlüssel auf dem Schulhof!');p.cool=1.2;}}return;}
+  if(ch==='2'){if(p.cool<=0){if(G.open[2])goInside();else{SFX.locked();toast('Die Schultür ist abgeschlossen. Sammle erst alle 3 Schlüssel im Schulgarten!');p.cool=1.2;}}return;}
+  if(ch==='X'){if(p.cool<=0)goOutside();return;}
+  if(ch==='D'){if(p.cool<=0)tryDoor(nx);return;}
   if(SOLID.has(ch))return;
   p.fx=p.x;p.fy=p.y;p.x=nx;p.y=ny;p.prog=0;p.moving=true;
 }
-function tryDoor(){
-  if(G.keys[3]<3){SFX.locked();toast('Herr Obermeier sitzt im Lehrerzimmer fest! Dir fehlen noch Schlüssel aus dem Schulhaus.');G.p.cool=1.2;return;}
-  G.doorOpen=true;G.ober={x:9,y:4,free:true};SFX.win();toast('Danke, Frau Benteler! Endlich frei!');burst(9*TS+8,4*TS+8,40);state='winning';G.winT=2.2;
+function warp(map,e){G.map=map;const p=G.p;p.x=p.fx=e.x;p.y=p.fy=e.y;p.dir=e.dir;p.prog=1;p.moving=false;p.cool=.4;held.length=0;padClear();G.fade=1;
+  const z=zoneOf(map,e.x,e.y);if(z!==G.zone||map==='in'){G.zone=z;toast((map==='in'?'Im Schulhaus! ':'')+'Schlüssel hier: '+G.keys[z]+'/3',2600);}}
+function goInside(){tone(523,.08);tone(784,.1,'square',.05,.08);warp('in',ENTRY_IN);}
+function goOutside(){tone(784,.08);tone(523,.1,'square',.05,.08);warp('out',ENTRY_OUT);}
+function tryDoor(nx){
+  if(G.keys[3]<3){SFX.locked();toast('„Hilfe!“ Herr Obermeier sitzt im Lehrerzimmer fest! Dir fehlen noch Schlüssel aus dem Schulhaus.');G.p.cool=1.2;return;}
+  G.doorOpen=true;G.ober={x:12,y:4,free:true};
+  SFX.win();burst(13*TS+8,2*TS+8,40);toast('„Danke, Frau Benteler! Endlich frei!“');state='winning';G.winT=2.4;
 }
 function openGate(ch){
-  G.map.forEach((r,y)=>r.forEach((c,x)=>{if(c===ch){r[x]=',';burst(x*TS+8,y*TS+8,30);}}));SFX.gate();
-  toast(ch==='1'?'Klick! Das Tor zum Park ist offen.':'Klick! Die Tür zum Schulhaus ist offen.');
+  G.open[ch]=true;SFX.gate();
+  if(ch==='1'){G.grids.out[21][7]='.';G.grids.out[21][8]='.';burst(8*TS,21*TS+8,30);toast('Klick! Das Gartentor ist offen.');}
+  else{burst(33*TS+16,23*TS+8,30);toast('Klick! Die Schultür ist offen – rein ins Schulhaus!');}
 }
 function burst(x,y,n){const cols=['#ffcd75','#f4f4f4','#a7f070','#73eff7','#ef7d57'];
-  for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=30+Math.random()*60;G.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,life:.8+Math.random()*.5,c:pick(cols)});}}
+  for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=30+Math.random()*60;G.parts.push({map:G.map,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,life:.8+Math.random()*.5,c:pick(cols)});}}
 
 /* ---------- Dialog ---------- */
 let D=null;
-function face(key){const c=$('dFace'),g=c.getContext('2d');g.clearRect(0,0,16,16);g.drawImage(img(key),0,0);}
+function face(i){const c=$('dFace'),g=c.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,40,40);drawChar(g,i,0,0,40);}
 function talkTo(n){
-  SFX.talk();held.length=0;padClear();state='dialog';face('kid'+n.id);$('dName').textContent=n.name;$('dlg').classList.remove('hidden');
+  SFX.talk();held.length=0;padClear();state='dialog';face(n.spr);$('dName').textContent=n.name;$('dlg').classList.remove('hidden');
   if(n.solved){D={n,phase:'info'};$('dLead').textContent='Danke nochmal, Frau Benteler! Viel Glück bei den anderen Schlüsseln!';$('dQ').textContent='';$('dAns').innerHTML='';$('dFb').textContent='';$('dBtn').textContent='Weiter';$('dBtn').classList.remove('hidden');$('dBtn').focus();return;}
   ask(n,true);
 }
@@ -457,7 +437,7 @@ function answer(i){
   const btns=[...$('dAns').children];btns.forEach(b=>b.disabled=true);
   const ci=pr.options.indexOf(pr.ans);btns[ci].classList.add('ok');
   if(v===pr.ans){
-    SFX.ok();D.phase='done';D.n.solved=true;G.keys[D.n.zone]++;burst(D.n.x*TS+8,D.n.y*TS,24);
+    SFX.ok();D.phase='done';D.n.solved=true;G.keyFx={map:G.map,x:D.n.x*TS+2,y:D.n.y*TS-8,t:1.4};G.keys[D.n.zone]++;burst(D.n.x*TS+8,D.n.y*TS,24);
     const left=3-G.keys[D.n.zone];
     $('dFb').textContent='Richtig! Hier ist Ihr Schlüssel. '+(left?`Noch ${left} in diesem Bereich.`:'Das war der letzte hier!');$('dFb').className='fb good';
     $('dBtn').textContent='Weiter';
@@ -472,7 +452,7 @@ function dlgNext(){
   if(!D)return;
   if(D.phase==='wrong'){ask(D.n,false);return;}
   const n=D.n,justSolved=D.phase==='done';closeDlg();
-  if(justSolved&&G.keys[n.zone]===3){if(n.zone===1)openGate('1');else if(n.zone===2)openGate('2');else toast('Alle Schlüssel! Befrei Herrn Obermeier – das Lehrerzimmer ist links.');}
+  if(justSolved&&G.keys[n.zone]===3){if(n.zone===1)openGate('1');else if(n.zone===2)openGate('2');else toast('Alle Schlüssel! Schnell zur Tür vom Lehrerzimmer – vorne rechts neben dem Regal!');}
 }
 function closeDlg(){$('dlg').classList.add('hidden');D=null;if(state==='dialog')state='play';G.p.cool=.35;held.length=0;}
 $('dAns').addEventListener('click',e=>{const b=e.target.closest('button');if(b)answer(+b.dataset.i);});
@@ -508,9 +488,12 @@ function toTitle(){state='title';['end','hsScreen','dlg'].forEach(id=>$(id).clas
 document.querySelectorAll('[data-lvl]').forEach(b=>b.addEventListener('click',()=>{tone(880,.05);newGame(+b.dataset.lvl);}));
 $('snd').addEventListener('click',()=>{muted=!muted;$('snd').textContent=muted?'♪ aus':'♪ an';});
 
-function castCanvas(key,scale){const c=document.createElement('canvas');c.width=16;c.height=16;c.style.width=c.style.height=16*scale+'px';c.getContext('2d').drawImage(img(key),0,0);return c;}
-$('cast').append(castCanvas('kid1',4),castCanvas('player_down',7),castCanvas('obermeier',7),castCanvas('kid4',4));
-$('castEnd').append(castCanvas('player_down',6),castCanvas('obermeier',6));
+
+function castCanvas(i,px){const c=document.createElement('canvas');c.width=c.height=40;c.style.width=c.style.height=px+'px';c.style.imageRendering='pixelated';const g=c.getContext('2d');g.imageSmoothingEnabled=false;drawChar(g,i,0,0,40);return c;}
+function onAssets(){
+  $('cast').replaceChildren(castCanvas(2,72),castCanvas(1,120),castCanvas(0,120),castCanvas(3,72));
+  $('castEnd').replaceChildren(castCanvas(1,110),castCanvas(0,110));
+}
 
 /* ---------- Eingabe ---------- */
 addEventListener('keydown',e=>{
@@ -554,13 +537,14 @@ document.addEventListener('dblclick',e=>e.preventDefault());
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
 addEventListener('resize',layout);layout();
 
+
 /* ---------- Schleife ---------- */
-const STEP=.16;let last=performance.now(),anim=0;
+const STEP=.17;let last=performance.now(),anim=0;
 function update(dt){
   anim+=dt;if(!G)return;
-  if(state==='play'||state==='dialog'||state==='winning'){G.t+=dt;}
-  const p=G.p;p.cool-=dt;
-  if(p.moving){p.prog+=dt/STEP;if(p.prog>=1){p.prog=1;p.moving=false;const z=zoneOf(p.x,p.y);if(z!==G.zone){G.zone=z;toast('Bereich: '+ZONE_NAMES[z]+'  ·  Schlüssel hier: '+G.keys[z]+'/3',2400);}}}
+  if(state==='play'||state==='dialog'||state==='winning')G.t+=dt;
+  const p=G.p;p.cool-=dt;G.fade=Math.max(0,G.fade-dt*3);if(G.keyFx)G.keyFx.t-=dt;
+  if(p.moving){p.prog+=dt/STEP;if(p.prog>=1){p.prog=1;p.moving=false;const z=zoneOf(G.map,p.x,p.y);if(z!==G.zone){G.zone=z;toast('Bereich: '+ZONE_NAMES[z]+'  ·  Schlüssel hier: '+G.keys[z]+'/3',2400);}}}
   if(state==='play'&&!p.moving&&held.length)tryMove(held[held.length-1]);
   for(const q of G.parts){q.life-=dt;q.vy+=120*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;}
   G.parts=G.parts.filter(q=>q.life>0);
@@ -568,45 +552,39 @@ function update(dt){
   if(state==='play'&&performance.now()-lastInput>120000){toTitle();toast('Neues Spiel? Wähle deine Klasse!');}
   updHud();
 }
-const hsh=(x,y,n)=>{let h=Math.imul(x+11,374761393)^Math.imul(y+7,668265263);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)%n;};
-function groundKey(ch,x,y){
-  switch(ch){case'#':return['wall'];case'D':return[G.doorOpen?'doorOpen':'door'];case'H':return['hedge'];case'~':{const w=hsh(x,y,9);if(IMG.lily&&w===0)return['lily'];if(IMG.reed&&w===1)return['reed'];return['water',Math.floor(anim*2)+((x+y)&1)];}
-    case'=':return['floor'];case'k':return['desk'];case',':return['path',hsh(x,y,4)];case'1':case'2':return['gate'];
-    case'f':return['flowers',hsh(x,y,3)];case'b':return['bench'];default:return['grass',hsh(x,y,40)];}
-}
 function draw(){
+  ctx.setTransform(Q,0,0,Q,0,0);ctx.imageSmoothingEnabled=false;
   ctx.fillStyle='#1a1c2c';ctx.fillRect(0,0,VW,VH);if(!G)return;
   const p=G.p,ppx=(p.fx+(p.x-p.fx)*p.prog)*TS,ppy=(p.fy+(p.y-p.fy)*p.prog)*TS;
-  const cx=Math.round(clamp(ppx+8-VW/2,0,MW*TS-VW)),cy=Math.round(clamp(ppy+8-VH/2,0,MH*TS-VH));
-  const x0=Math.floor(cx/TS),y0=Math.floor(cy/TS);
-  for(let y=y0;y<=y0+VH/TS;y++)for(let x=x0;x<=x0+VW/TS;x++){
-    if(x>=MW||y>=MH)continue;const ch=G.map[y][x],sx=x*TS-cx,sy=y*TS-cy;
-    const[k,v]=groundKey(ch,x,y);ctx.drawImage(img(k,v||0),sx,sy,TS,TS);
-    if(ch==='T'&&!IMG.treeBig)ctx.drawImage(img('tree'),sx,sy,TS,TS);
+  const ww=MW()*TS,wh=MH()*TS;
+  const cx=ww<=VW?-Math.round((VW-ww)/2):Math.round(clamp(ppx+8-VW/2,0,ww-VW)),cy=wh<=VH?-Math.round((VH-wh)/2):Math.round(clamp(ppy+8-VH/2,0,wh-VH));
+  const bg=IMG[G.map];if(bg)ctx.drawImage(bg,-cx,-cy,ww,wh);
+  // Tore und Türen
+  if(G.map==='out'){
+    const gy=22*TS-19-cy;
+    if(!G.open[1])drawObj(ctx,'gateC',7*TS-cx,gy);else{drawObj(ctx,'gateL',7*TS-cx-2,gy);drawObj(ctx,'gateR',8*TS-cx+3,gy);}
+    if(!G.open[1])drawObj(ctx,'lock',8*TS-5-cx,gy+4,9,11);
+    if(!G.open[2])drawObj(ctx,'lock',33*TS+11-cx,23*TS-cy+Math.round(Math.sin(anim*3)),9,11);
+  }else{
+    if(!G.doorOpen){drawObj(ctx,'lock',210-cx,34-cy,6,8);ctx.drawImage(IMG.bang,210-cx,10-cy+Math.round(Math.sin(anim*5)*1.5));
+      if(Math.floor(anim*1.2)%3===0){ctx.font='8px "Press Start 2P",monospace';ctx.fillStyle='#1a1c2c';ctx.fillRect(160-cx,4-cy,46,12);ctx.fillStyle='#fff';ctx.fillText('Hilfe!',162-cx,13-cy);}}
+    else{ctx.fillStyle='#3a2d25';ctx.fillRect(209-cx,25-cy,14,22);drawObj(ctx,'door',206-cx,22-cy,19,25);}
   }
-  const trees=[];
-  if(IMG.treeBig)for(let y=y0;y<=y0+VH/TS+2&&y<MH;y++)for(let x=Math.max(0,x0-1);x<=x0+VW/TS+1&&x<MW;x++)if(G.map[y][x]==='T')trees.push({y:y*TS-1,draw:()=>ctx.drawImage(IMG.treeBig[hsh(x,y,4)===0?1:0],x*TS-cx-8,y*TS-cy-17)});
-  const ents=G.npcs.map(n=>({y:n.y*TS,draw:()=>{const sx=n.x*TS-cx,sy=n.y*TS-cy;
-    ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(sx+4,sy+14,8,2);
-    ctx.drawImage(img('kid'+n.id),sx,sy-(Math.floor(anim*1.6+n.id)%2),TS,TS);
-    if(!n.solved)ctx.drawImage(img('bang'),sx+5,sy-9+Math.round(Math.sin(anim*5+n.id)*1.5));
-    else ctx.drawImage(img('check'),sx+5,sy-5);}}));
-  const ob=G.ober;ents.push({y:ob.y*TS,draw:()=>{const sx=ob.x*TS-cx,sy=ob.y*TS-cy;
-    ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(sx+3,sy+14,10,2);
-    const hop=ob.free?-Math.abs(Math.round(Math.sin(anim*8)*3)):0;
-    ctx.drawImage(img('obermeier'),sx+(ob.free?0:Math.round(Math.sin(anim*1.3)*3)),sy+hop,TS,TS);
-    if(!ob.free)ctx.drawImage(img('bang'),sx+5,sy-9+Math.round(Math.sin(anim*5)*1.5));}});
-  ents.push({y:ppy+.5,draw:()=>{const sx=Math.round(ppx-cx),sy=Math.round(ppy-cy);
-    ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(sx+3,sy+14,10,2);
-    const bob=p.moving&&p.prog>.25&&p.prog<.75?-1:0;
-    ctx.drawImage(img('player_'+p.dir),sx,sy+bob,TS,TS);}});
-  ents.push(...trees);
+  const ents=[];
+  const shadow=(sx,sy)=>{ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(sx+8,sy+15,6,2,0,0,Math.PI*2);ctx.fill();};
+  for(const n of G.npcs){if(n.map!==G.map)continue;ents.push({y:n.y*TS,draw:()=>{const sx=n.x*TS-cx,sy=n.y*TS-cy;shadow(sx,sy);
+    drawChar(ctx,n.spr,sx-2,sy-4-(Math.floor(anim*1.6+n.id)%2),20);
+    if(!n.solved)ctx.drawImage(IMG.bang,sx+5,sy-14+Math.round(Math.sin(anim*5+n.id)*1.5));else ctx.drawImage(IMG.check,sx+5,sy-10);}});}
+  if(G.map==='in'&&G.ober.free){const o=G.ober;ents.push({y:o.y*TS,draw:()=>{const sx=o.x*TS-cx,sy=o.y*TS-cy;shadow(sx,sy);drawChar(ctx,0,sx-2,sy-4-Math.abs(Math.round(Math.sin(anim*8)*3)),20,1);}});}
+  ents.push({y:ppy+.5,draw:()=>{const sx=Math.round(ppx-cx),sy=Math.round(ppy-cy);shadow(sx,sy);
+    const step=p.moving?[0,1,2,1][Math.floor(anim*8)%4]:1;drawChar(ctx,1,sx-2,sy-4,20,DIRBASE[p.dir]+step);}});
   ents.sort((a,b)=>a.y-b.y).forEach(e=>e.draw());
-  for(const q of G.parts){ctx.fillStyle=q.c;ctx.fillRect(Math.round(q.x-cx),Math.round(q.y-cy),2,2);}
+  for(const q of G.parts){if(q.map!==G.map)continue;ctx.fillStyle=q.c;ctx.fillRect(Math.round(q.x-cx),Math.round(q.y-cy),2,2);}
+  const k=G.keyFx;if(k&&k.map===G.map&&k.t>0){ctx.globalAlpha=Math.min(1,k.t*2);drawObj(ctx,'key',k.x-cx,k.y-cy-(1.4-k.t)*22,13,13);ctx.globalAlpha=1;}
+  if(G.fade>0){ctx.fillStyle=`rgba(26,28,44,${G.fade})`;ctx.fillRect(0,0,VW,VH);}
 }
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
-// Hintergrund für den Titelbildschirm: Spielwelt im Leerlauf
-G=null;newGame(4);state='title';$('title').classList.remove('hidden');$('toast').classList.add('hidden');
+newGame(4);state='title';$('title').classList.remove('hidden');$('toast').classList.add('hidden');
 requestAnimationFrame(loop);
 }
 </script>
