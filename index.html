@@ -374,7 +374,7 @@ function newGame(level){
      p:{x:START.x,y:START.y,fx:START.x,fy:START.y,dir:START.dir,prog:1,moving:false,cool:0},
      ober:{x:13,y:2,free:false},
      npcs:NPC_DEF.map((n,i)=>({...n,id:i+1,zone:zoneOf(n.map,n.x,n.y),solved:false})),parts:[]};
-  held.length=0;state='play';
+  held.length=0;padClear();state='play';lastInput=performance.now();
   ['title','end','hsScreen'].forEach(id=>$(id).classList.add('hidden'));
   updHud();toast('Finde die Kinder mit dem ! – sie haben die Schlüssel.');
 }
@@ -382,7 +382,8 @@ const grid=()=>G.grids[G.map];
 const MW=()=>grid()[0].length,MH=()=>grid().length;
 const totalKeys=()=>G.keys[1]+G.keys[2]+G.keys[3];
 const fmtSec=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
-function updHud(){$('hKeys').textContent=totalKeys()+'/9';$('hTime').textContent=fmtSec(G.t);$('hErr').textContent=G.err;}
+let hudLast='';
+function updHud(){const k=totalKeys()+'/9',t=fmtSec(G.t),e=String(G.err),key=k+t+e;if(key===hudLast)return;hudLast=key;$('hKeys').textContent=k;$('hTime').textContent=t;$('hErr').textContent=e;}
 let toastT=null;
 function toast(msg,ms=3200){const el=$('toast');el.textContent=msg;el.classList.remove('hidden');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('hidden'),ms);}
 
@@ -496,6 +497,7 @@ function onAssets(){
 }
 
 /* ---------- Eingabe ---------- */
+addEventListener('pointerdown',()=>{lastInput=performance.now();},true);
 addEventListener('keydown',e=>{
   lastInput=performance.now();
   if(state==='dialog'){
